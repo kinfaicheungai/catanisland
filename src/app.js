@@ -1,4 +1,4 @@
-import{RESOURCES,LABELS,ICONS,COSTS,COLORS,makeGame,roll,countResources,canAfford,legalRoads,legalSettlements,legalCities,placeRoad,placeSettlement,placeCity,trade,tradeRatio,drawCard,legalInitialSettlements,placeInitialSettlement,legalInitialRoads,placeInitialRoad,pickAiInitialSettlement,aiPlan,applyAiAction,checkWinner,totalScore,bonusPoints,longestRoadLength,LONGEST_ROAD_MIN,LARGEST_ARMY_MIN,blocked,pendingDiscards,discardNeeded,discardCards,autoDiscard,legalRobberTiles,moveRobber,aiChooseRobber,playCard,finishOrder,aiTurn,LAYOUTS,demolishSettlement,demolishRoad,demolishCity,canTarget,turboRoll,reclaimTile,reclaimCost,reclaimCostRes,reclaimCandidates,deckCounts,buildDeckN,shuffleDeck,capWinner,rallyBundle,rallySurcharge,canExchange,doExchange,raidTargets,raidCandidates,canRaid,doRaid,canLease,doLease,rentFor,rentBase,leaseRenter,leaseWouldAccept,leaseReservation,leaseAcceptsOffer,eliminateLast,merchantActive,portBuildings,canMerchant,doMerchant,spawnMerchant,powerKind,canPower,doPower,powerCost,taxForPlayer,applyTax,taxSurrenderPiece,canLeaseOut,doLeaseOut,findRenter,portCountOf,PORT_KING_MIN,pieceCounts,PIECES,cardCostFor,canGamble,doGamble}from'./engine.js?v=5.78';
+import{RESOURCES,LABELS,ICONS,COSTS,COLORS,makeGame,roll,countResources,canAfford,legalRoads,legalSettlements,legalCities,placeRoad,placeSettlement,placeCity,trade,tradeRatio,drawCard,legalInitialSettlements,placeInitialSettlement,legalInitialRoads,placeInitialRoad,pickAiInitialSettlement,aiPlan,applyAiAction,checkWinner,totalScore,bonusPoints,longestRoadLength,LONGEST_ROAD_MIN,LARGEST_ARMY_MIN,blocked,pendingDiscards,discardNeeded,discardCards,autoDiscard,legalRobberTiles,moveRobber,aiChooseRobber,playCard,finishOrder,aiTurn,LAYOUTS,demolishSettlement,demolishRoad,demolishCity,canTarget,turboRoll,reclaimTile,reclaimCost,reclaimCostRes,reclaimCandidates,deckCounts,buildDeckN,shuffleDeck,capWinner,rallyBundle,rallySurcharge,canExchange,doExchange,raidTargets,raidCandidates,canRaid,doRaid,canLease,doLease,rentFor,rentBase,leaseRenter,leaseWouldAccept,leaseReservation,leaseAcceptsOffer,eliminateLast,merchantActive,portBuildings,canMerchant,doMerchant,spawnMerchant,powerKind,canPower,doPower,powerCost,taxForPlayer,applyTax,taxSurrenderPiece,canLeaseOut,doLeaseOut,findRenter,portCountOf,PORT_KING_MIN,pieceCounts,PIECES,cardCostFor,canGamble,doGamble}from'./engine.js?v=5.79';
 
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s),NS='http://www.w3.org/2000/svg',svg=$('#island');
 let VX=260,VY=245,VS=49;const sx=x=>VX+x*VS,sy=y=>VY+y*VS,sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -35,7 +35,17 @@ function cssPaint(d){const a=d.alt||hexShade(d.color,.42);return d.style==='grad
 const RESICON={wood:'🌲',brick:'🧱',grain:'🌾',wool:'🐑',ore:'⛏️'};
 const stars=n=>'★'.repeat(n)+'☆'.repeat(5-n);
 const RATKEY='frontier-ratings-v1',HISTKEY='frontier-history-v1';
-function loadHistory(){try{return JSON.parse(localStorage.getItem(HISTKEY))||[]}catch{return[]}}
+/* === 平行宇宙存檔：人類車隊名字 = 宇宙 ID。每個名各自獨立聯賽／評級／歷史／拉力榜，換名＝換宇宙，互不覆蓋 === */
+const UNI_ACTIVE='frontier-active';
+let activeUni=(()=>{try{return localStorage.getItem(UNI_ACTIVE)||null}catch{return null}})();
+function uniName(){return activeUni||'珊瑚拓荒團'}
+function setActiveUni(n){activeUni=n;try{localStorage.setItem(UNI_ACTIVE,n)}catch{}}
+function uniLKey(n){return 'frontier-league::'+(n||uniName())}
+function uniRatKey(n){return 'frontier-ratings::'+(n||uniName())}
+function uniHistKey(n){return 'frontier-history::'+(n||uniName())}
+function uniRallyKey(n){return 'frontier-rally::'+(n||uniName())}
+function escHtml(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function loadHistory(){try{return JSON.parse(localStorage.getItem(uniHistKey()))||[]}catch{return[]}}
 function archiveSeason(){try{const h=loadHistory(),rk=standingsSorted(),P=league.playoff,n=h.length+1,dn=i=>league.drivers[i]?league.drivers[i].name:'?';
   const fin=(P&&P.finalResult||[]).slice(0,4).map(di=>dn(di));
   // 每站每隊得分留底（唔喺版面顯示，但有記錄可日後翻查）：驅動 id 轉名，令存檔自足
@@ -44,9 +54,9 @@ function archiveSeason(){try{const h=loadHistory(),rk=standingsSorted(),P=league
   h.push({n,year:2015+n,champ:champD?champD.name:rk[0].name,champColor:champD?champD.color:(rk[0]&&rk[0].color),champRounds:P?P.finalRounds:null,
     finalTop4:fin,stations,at:Date.now(),
     standings:rk.map(d=>({name:d.name,color:d.color,pts:d.pts,wins:d.wins,races:d.races,margin:d.margin}))});
-  localStorage.setItem(HISTKEY,JSON.stringify(h.slice(-20)))}catch{}}
-function loadRatings(){try{return JSON.parse(localStorage.getItem(RATKEY))||{}}catch{return{}}}
-function saveRatings(r){try{localStorage.setItem(RATKEY,JSON.stringify(r))}catch{}}
+  localStorage.setItem(uniHistKey(),JSON.stringify(h.slice(-20)))}catch{}}
+function loadRatings(){try{return JSON.parse(localStorage.getItem(uniRatKey()))||{}}catch{return{}}}
+function saveRatings(r){try{localStorage.setItem(uniRatKey(),JSON.stringify(r))}catch{}}
 // 加權出場次序（排位賽）：實力越高越大機率先手揀位
 function gridOrder(g){return g.players.map((p,i)=>({i,k:-Math.log(Math.random()+1e-9)/(p.strength||3)})).sort((a,b)=>a.k-b.k).map(x=>x.i)}
 // 車隊資源型加成（只有 4★+ 先有）
@@ -224,7 +234,23 @@ function driftRatings(){
 }
 const LKEY='frontier-league';   // 固定 key，以後升級唔再換，改用遷移補欄位
 const LEGACY_LKEYS=['frontier-league-v6','frontier-league-v5','frontier-league-v4','frontier-league-v3','frontier-league-v2','frontier-league-v1'];
-function saveLeague(){try{localStorage.setItem(LKEY,JSON.stringify(league))}catch{}}
+function saveLeague(){try{localStorage.setItem(uniLKey(),JSON.stringify(league))}catch{}}
+// 一次性：將舊版單一存檔（同全域評級／歷史／拉力榜）搬入「以當時車隊名命名」嘅宇宙
+function migrateToUniverses(){try{if(localStorage.getItem('frontier-uni-migrated'))return;
+  let raw=localStorage.getItem(LKEY);if(!raw)for(const k of LEGACY_LKEYS){const r=localStorage.getItem(k);if(r){raw=r;break}}
+  if(raw){let L=null;try{L=JSON.parse(raw)}catch{}
+    const nm=(L&&L.drivers&&L.drivers[0]&&L.drivers[0].name)||'珊瑚拓荒團';
+    if(!localStorage.getItem(uniLKey(nm)))localStorage.setItem(uniLKey(nm),raw);
+    const rat=localStorage.getItem(RATKEY);if(rat&&!localStorage.getItem(uniRatKey(nm)))localStorage.setItem(uniRatKey(nm),rat);
+    const h=localStorage.getItem(HISTKEY);if(h&&!localStorage.getItem(uniHistKey(nm)))localStorage.setItem(uniHistKey(nm),h);
+    const ra=localStorage.getItem(RALLYKEY);if(ra&&!localStorage.getItem(uniRallyKey(nm)))localStorage.setItem(uniRallyKey(nm),ra);
+    if(!localStorage.getItem(UNI_ACTIVE))setActiveUni(nm);}
+  localStorage.setItem('frontier-uni-migrated','1');}catch{}}
+// 列出所有已存在嘅宇宙（畀開場畫面揀續玩）
+function listUniverses(){const out=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k||!k.startsWith('frontier-league::'))continue;const nm=k.slice(17);
+  try{const L=JSON.parse(localStorage.getItem(k));if(!L||!L.drivers)continue;let hl=0;try{hl=(JSON.parse(localStorage.getItem(uniHistKey(nm)))||[]).length}catch{}
+    out.push({name:nm,round:(L.round||0)+1,total:(L.cities||[]).length,season:2016+hl,done:!!L.done,champ:!!(L.playoff&&L.playoff.champion!=null)})}catch{}}}catch{}
+  return out.sort((a,b)=>a.name===activeUni?-1:b.name===activeUni?1:0)}
 /* 進行中對局存檔（中途離開可續玩）*/
 const LIVEKEY='frontier-live';
 // 超級拉力盃（聯賽季中盃賽：用聯賽車隊、成績唔計聯賽積分、頭4名准決賽+1）
@@ -255,9 +281,8 @@ function restoreLive(){
   $('#playerLabel').textContent=game.players[0].name;
   render();return true;
 }
-function loadLeague(){
-  let raw=localStorage.getItem(LKEY);
-  if(!raw)for(const k of LEGACY_LKEYS){const r=localStorage.getItem(k);if(r){raw=r;break}} // 由舊版本自動搬過嚟
+function loadLeague(name){
+  let raw=null;try{raw=localStorage.getItem(uniLKey(name))}catch{}
   if(!raw)return null;
   try{return migrateLeague(JSON.parse(raw))}catch{return null}
 }
@@ -1602,10 +1627,25 @@ function renderRecords(){
 }
 function renameTeam(){
   if(!league){toast('未有進行中嘅賽季');return}
+  const oldName=uniName();
   const n=(window.prompt('新車隊名（最多 12 字）',league.drivers[0].name)||'').trim().slice(0,12);
-  if(!n)return;
-  league.drivers[0].name=n;saveLeague();$('#playerLabel').textContent=n;renderHub();toast('已改名：'+n);
+  if(!n||n===oldName){if(n&&n===league.drivers[0].name)return;if(!n)return}
+  if(n!==oldName&&localStorage.getItem(uniLKey(n))){if(!window.confirm('已經有個叫「'+n+'」嘅宇宙，改名會蓋過佢。繼續？'))return}
+  league.drivers[0].name=n;
+  try{const r=localStorage.getItem(uniRatKey(oldName)),h=localStorage.getItem(uniHistKey(oldName)),ra=localStorage.getItem(uniRallyKey(oldName));
+    setActiveUni(n);                                          // 宇宙跟住改名
+    if(r)localStorage.setItem(uniRatKey(n),r);if(h)localStorage.setItem(uniHistKey(n),h);if(ra)localStorage.setItem(uniRallyKey(n),ra);
+    saveLeague();
+    if(oldName!==n){localStorage.removeItem(uniLKey(oldName));localStorage.removeItem(uniRatKey(oldName));localStorage.removeItem(uniHistKey(oldName));localStorage.removeItem(uniRallyKey(oldName))}
+  }catch{}
+  $('#playerLabel').textContent=n;renderHub();toast('已改名（宇宙跟住改）：'+n);
 }
+// 開場畫面：列出已存在嘅平行宇宙，撳一下即續玩
+function renderUniList(){const host=$('#uniList');if(!host)return;const us=listUniverses();
+  if(!us.length){host.innerHTML='';host.hidden=true;return}
+  host.hidden=false;
+  host.innerHTML='<div class="uni-title">🌌 你嘅賽季（換名字＝另一個平行宇宙，互不覆蓋）</div>'+us.map(u=>`<button type="button" class="uni-chip${u.name===activeUni?' on':''}" data-uni="${encodeURIComponent(u.name)}"><b>${escHtml(u.name)}</b><small>${u.season} 季 · ${u.champ?'🏆 完季':'第 '+u.round+'/'+u.total+' 站'}</small></button>`).join('');
+  host.querySelectorAll('.uni-chip').forEach(b=>b.onclick=()=>{const nm=decodeURIComponent(b.dataset.uni);const el=$('#playerName');if(el)el.value=nm;openLeague()});}
 function backupPayload(){return JSON.stringify({app:'frontier-isles',v:1,at:new Date().toISOString(),league,records,ratings:loadRatings()})}
 function openBackup(){$('#backupText').value=league?backupPayload():'（未有進行中嘅賽季）';$('#backupDialog').showModal()}
 function copyBackup(){const t=$('#backupText').value;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(t).then(()=>toast('已複製到剪貼簿')).catch(()=>{$('#backupText').removeAttribute('readonly');$('#backupText').select();toast('請手動長按複製')});else{$('#backupText').removeAttribute('readonly');$('#backupText').select();toast('請手動複製')}}
@@ -1615,14 +1655,17 @@ function importBackup(){
   let data;try{data=JSON.parse($('#backupText').value)}catch{toast('格式唔啱，貼漏咗？');return}
   const L=migrateLeague(data.league||data);         // 支援直接貼 league 或整個備份
   if(!L){toast('唔係有效嘅賽季存檔');return}
-  league=L;saveLeague();
+  league=L;setActiveUni((L.drivers&&L.drivers[0]&&L.drivers[0].name)||uniName());saveLeague();
   if(data.records){records=data.records;saveRecords()}
   if(data.ratings)saveRatings(data.ratings);
   $('#backupDialog').close();toast('已還原賽季！');renderHub();
 }
-function openLeague(){initAudio();const saved=loadLeague();
-  if(saved&&saved.drivers&&saved.schedule&&saved.cities){league=saved;saveLeague()}   // 載入即寫入固定 key（完成遷移）
-  else{const nm=$('#playerName').value.trim()||'珊瑚拓荒團';league=newLeague(nm,pickedColor);saveLeague()}
+function openLeague(){initAudio();
+  const nm=$('#playerName').value.trim()||'珊瑚拓荒團';
+  setActiveUni(nm);                                                      // 名字＝宇宙
+  const saved=loadLeague(nm);
+  if(saved&&saved.drivers&&saved.schedule&&saved.cities){league=saved;saveLeague()}   // 呢個名已有賽季 → 續玩
+  else{league=newLeague(nm,pickedColor);saveLeague()}                                  // 新名 → 開新平行宇宙
   $('#startDialog').close();renderHub();$('#leagueDialog').showModal()
 }
 function playLeagueRace(){
@@ -1721,15 +1764,15 @@ function renderColorPicker(){const host=$('#colorPick2');if(!host||!league)retur
   for(const c of [...HUMAN_COLORS,...SPARE]){const k=`${c}|solid|`;if(seen.has(k))continue;if(items.some(it=>colDist(it.color,c)<45))continue;seen.add(k);items.push({color:c,style:'solid',alt:null,owner:null})}
   host.innerHTML=items.map(it=>{const cur=key(it)===meKey;return `<button type="button" class="sw2${cur?' on':''}" data-color="${it.color}" data-style="${it.style}" data-alt="${it.alt||''}"><span class="sw2p" style="background:${cssPaint(it)}"></span><small>${cur?'你':(it.owner||'備用')}</small></button>`}).join('');
 }
-function loadRally(){try{return JSON.parse(localStorage.getItem(RALLYKEY))||{champs:[],fastest:null}}catch{return{champs:[],fastest:null}}}
-function recordRally(champ,rounds){const d=loadRally();d.champs=d.champs||[];const season=2015+(loadHistory().length+1);d.champs.unshift({name:champ.name,color:champ.color,rounds,season,t:Date.now()});if(d.champs.length>30)d.champs.length=30;if(rounds!=null&&(!d.fastest||rounds<d.fastest.rounds))d.fastest={name:champ.name,color:champ.color,rounds};try{localStorage.setItem(RALLYKEY,JSON.stringify(d))}catch{}}
+function loadRally(){try{return JSON.parse(localStorage.getItem(uniRallyKey()))||{champs:[],fastest:null}}catch{return{champs:[],fastest:null}}}
+function recordRally(champ,rounds){const d=loadRally();d.champs=d.champs||[];const season=2015+(loadHistory().length+1);d.champs.unshift({name:champ.name,color:champ.color,rounds,season,t:Date.now()});if(d.champs.length>30)d.champs.length=30;if(rounds!=null&&(!d.fastest||rounds<d.fastest.rounds))d.fastest={name:champ.name,color:champ.color,rounds};try{localStorage.setItem(uniRallyKey(),JSON.stringify(d))}catch{}}
 function renderRallyHall(){const d=loadRally(),el=$('#rallyList');if(!el)return;
   if(!d.champs||!d.champs.length){el.innerHTML='<p style="text-align:center;color:#8aa">仲未有紀錄，去打一屆拉力賽先！</p>';return}
   const fast=d.fastest?`<div class="rec-fast">🏁 最速封王：<b>${d.fastest.name}</b> · ${d.fastest.rounds} 輪</div>`:'';
   el.innerHTML=fast+d.champs.map((c,i)=>`<div class="rec-row"><span class="dot" style="background:${c.color}"></span><b>${c.name}</b><small>${c.rounds!=null?c.rounds+' 輪':'逼和'}</small></div>`).join('')}
 
 /* ============ 事件綁定 ============ */
-const VERSION='5.78';{const v=document.getElementById('ver');if(v)v.textContent='v'+VERSION;const sv=document.getElementById('startVer');if(sv)sv.textContent='v'+VERSION;}
+const VERSION='5.79';{const v=document.getElementById('ver');if(v)v.textContent='v'+VERSION;const sv=document.getElementById('startVer');if(sv)sv.textContent='v'+VERSION;}
 $('#exhibitBtn').onclick=startExhibition;
 $('#rallyExhibitBtn')?.addEventListener('click',()=>startRally(true));
 {const c=$('#commentaryChk');if(c){c.checked=commentaryOn;c.addEventListener('change',()=>{commentaryOn=c.checked;localStorage.setItem('frontier-commentary',commentaryOn?'1':'0');if(!commentaryOn)_cClear();else{_spkUnlocked=false;unlockSpeech()}})}}
@@ -1748,7 +1791,7 @@ $('#raceBtn')?.addEventListener('click',()=>{
   playLeagueRace();
 });
 $('#tierPick')?.addEventListener('click',e=>{const b=e.target.closest('[data-tier]');if(!b)return;humanTier=+b.dataset.tier;$$('#tierPick [data-tier]').forEach(x=>x.classList.toggle('on',x===b))});
-$('#resetLeague')?.addEventListener('click',()=>{if(window.confirm('確定放棄呢個賽季？積分會清空（場地紀錄唔會刪）。')){try{localStorage.removeItem(LKEY);LEGACY_LKEYS.forEach(k=>localStorage.removeItem(k));localStorage.removeItem(LIVEKEY)}catch{}league=null;$('#leagueDialog').close();$('#startDialog').showModal()}});
+$('#resetLeague')?.addEventListener('click',()=>{if(window.confirm('確定放棄「'+uniName()+'」呢個賽季？呢個宇宙嘅積分會清空（星級、歷史、場地紀錄唔會刪，其他宇宙唔受影響）。')){try{localStorage.removeItem(uniLKey());localStorage.removeItem(LIVEKEY)}catch{}league=null;$('#leagueDialog').close();renderUniList();$('#startDialog').showModal()}});
 $('#recordsBtn')?.addEventListener('click',()=>{renderRecords();$('#recordsDialog').showModal()});
 $('#closeRecords')?.addEventListener('click',()=>$('#recordsDialog').close());
 $('#cleanRecords')?.addEventListener('click',cleanTimeoutRecords);
@@ -1849,4 +1892,7 @@ $('#soundBtn').onclick=()=>{muted=!muted;$('#soundBtn').textContent=muted?'🔇'
 $('#retireBtn').onclick=retireRace;
 $('#newGameBtn').onclick=$('#playAgain').onclick=()=>location.reload();
 $('#exitHome').onclick=()=>location.reload();   // 每站完成後退出返主頁
+migrateToUniverses();                                   // 舊存檔搬入「以當時車隊名命名」嘅宇宙
+if(activeUni){const el=$('#playerName');if(el)el.value=activeUni}   // 開場預填返上次玩嘅宇宙名
+renderUniList();
 if(!restoreLive())$('#startDialog').showModal();
