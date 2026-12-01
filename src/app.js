@@ -1,4 +1,4 @@
-import{RESOURCES,LABELS,ICONS,COSTS,COLORS,makeGame,roll,countResources,canAfford,legalRoads,legalSettlements,legalCities,placeRoad,placeSettlement,placeCity,trade,tradeRatio,drawCard,legalInitialSettlements,placeInitialSettlement,legalInitialRoads,placeInitialRoad,pickAiInitialSettlement,aiPlan,applyAiAction,checkWinner,totalScore,bonusPoints,longestRoadLength,LONGEST_ROAD_MIN,LARGEST_ARMY_MIN,blocked,pendingDiscards,discardNeeded,discardCards,autoDiscard,legalRobberTiles,moveRobber,aiChooseRobber,playCard,finishOrder,aiTurn,LAYOUTS,demolishSettlement,demolishRoad,demolishCity,canTarget,turboRoll,reclaimTile,reclaimCost,reclaimCostRes,reclaimCandidates,deckCounts,buildDeckN,shuffleDeck,capWinner,rallyBundle,rallySurcharge,canExchange,doExchange,raidTargets,raidCandidates,canRaid,doRaid,canLease,doLease,rentFor,rentBase,leaseRenter,leaseWouldAccept,leaseReservation,leaseAcceptsOffer,eliminateLast,merchantActive,portBuildings,canMerchant,doMerchant,spawnMerchant,powerKind,canPower,doPower,powerCost,taxForPlayer,applyTax,taxSurrenderPiece,canLeaseOut,doLeaseOut,findRenter,portCountOf,PORT_KING_MIN,pieceCounts,PIECES,cardCostFor,canGamble,doGamble}from'./engine.js?v=5.79';
+import{RESOURCES,LABELS,ICONS,COSTS,COLORS,makeGame,roll,countResources,canAfford,legalRoads,legalSettlements,legalCities,placeRoad,placeSettlement,placeCity,trade,tradeRatio,drawCard,legalInitialSettlements,placeInitialSettlement,legalInitialRoads,placeInitialRoad,pickAiInitialSettlement,aiPlan,applyAiAction,checkWinner,totalScore,bonusPoints,longestRoadLength,LONGEST_ROAD_MIN,LARGEST_ARMY_MIN,blocked,pendingDiscards,discardNeeded,discardCards,autoDiscard,legalRobberTiles,moveRobber,aiChooseRobber,playCard,finishOrder,aiTurn,LAYOUTS,demolishSettlement,demolishRoad,demolishCity,canTarget,turboRoll,reclaimTile,reclaimCost,reclaimCostRes,reclaimCandidates,deckCounts,buildDeckN,shuffleDeck,capWinner,rallyBundle,rallySurcharge,canExchange,doExchange,raidTargets,raidCandidates,canRaid,doRaid,canLease,doLease,rentFor,rentBase,leaseRenter,leaseWouldAccept,leaseReservation,leaseAcceptsOffer,eliminateLast,merchantActive,portBuildings,canMerchant,doMerchant,spawnMerchant,powerKind,canPower,doPower,powerCost,taxForPlayer,applyTax,taxSurrenderPiece,canLeaseOut,doLeaseOut,findRenter,portCountOf,PORT_KING_MIN,pieceCounts,PIECES,cardCostFor,canGamble,doGamble}from'./engine.js?v=5.80';
 
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s),NS='http://www.w3.org/2000/svg',svg=$('#island');
 let VX=260,VY=245,VS=49;const sx=x=>VX+x*VS,sy=y=>VY+y*VS,sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -6,9 +6,20 @@ let game=null,mode=null,scale=1,busy=false,setup=null,muted=false,prevArmy=null,
 const trophy=id=>{const m=(game.players[id]&&game.players[id].ms)||{};return `${game.largestArmy===id?'<span class="trophy" title="最大軍閥 +2">🛡</span>':''}${game.longestRoad===id?'<span class="trophy" title="最長道路 +2">🏅</span>':''}${game.topLessor===id?'<span class="trophy" title="放租王 +2">🏠</span>':''}${game.portKing===id?'<span class="trophy" title="港口王 +2">👑</span>':''}${m.p5?'<span class="trophy" title="5港路 +1">🛣</span>':''}${m.p3?'<span class="trophy" title="3種資源港 +2">⚓</span>':''}${m.ind?'<span class="trophy" title="黃金工業 2城 +3">🏭</span>':''}`};
 
 /* ============ 聯賽（F1 式賽季）============ */
-const HUMAN_COLORS=['#16a3b6','#e5484d','#e9aa24','#7759bb','#2e9e5b','#3a7bd5','#e0559b','#ef7d29'];
+/* 20 個固定、極明顯區別嘅車隊識別（顏色＋花紋）。20 隊一對一佔用（雙射）；對調只係交換，任何一個識別都唔會消失 */
+const SKINS=[
+ {c:'#e11d2a',s:'solid'},{c:'#1e88e5',s:'solid'},{c:'#2e9e5b',s:'solid'},{c:'#ffc107',s:'solid'},
+ {c:'#8e44ad',s:'solid'},{c:'#00a3a3',s:'solid'},{c:'#e0559b',s:'solid'},{c:'#ef6c00',s:'solid'},
+ {c:'#3d348b',s:'solid'},{c:'#8d6e63',s:'solid'},{c:'#546e7a',s:'solid'},{c:'#111111',s:'solid'},
+ {c:'#c0ca33',s:'solid'},
+ {c:'#b71c1c',s:'stripe',a:'#ffffff'},{c:'#283593',s:'stripe',a:'#ffd600'},{c:'#1b5e20',s:'checker',a:'#ffffff'},
+ {c:'#5e35b1',s:'grad',a:'#ffca28'},{c:'#d84315',s:'checker',a:'#111111'},{c:'#26c6da',s:'stripe',a:'#002171'},
+ {c:'#ff4081',s:'checker',a:'#111111'}];
+const SKIN_NAME=['紅','天藍','綠','金黃','紫','青','粉紅','橙','靛藍','啡','石灰','黑','檸檬','紅白條','藍金條','綠白格','紫金漸','鏽黑格','松石條','桃紅格'];
+function skinIdx(c,s,a){return SKINS.findIndex(k=>k.c===c&&(k.s||'solid')===(s||'solid')&&(k.a||null)===(a||null))}
+function skinKey(c,s,a){return c+'|'+(s||'solid')+'|'+(a||'')}
 const AI_NAMES=['Toyota','Mercedes','BMW','Volkswagen','Ford','Honda','Nissan','Hyundai','Audi','Porsche','Ferrari','Mazda','Subaru','Kia','Volvo','Peugeot','Renault','Chevrolet','Tesla'];
-const AI_COLORS=['#e53935','#00bcd4','#1565c0','#3949ab','#0d47a1','#e53935','#263238','#00897b','#bdbdbd','#fb8c00','#c62828','#7b1fa2','#2e7d32','#c2185b','#78909c','#7cb342','#ffd600','#795548','#111111'];
+const AI_COLORS=SKINS.slice(1).map(s=>s.c);
 // 各廠實力（1–5★），似 F1 車隊強弱梯度
 const AI_STR=[5,5,4,4,3,4,4,3,4,5,5,3,3,3,4,3,4,3,5];  // 整體提升：冇 2 星弱隊，多咗 4-5 星強敵
 // 資源型車隊：頂級隊開局多幾張對應資源（4★+1、5★+2）
@@ -18,14 +29,14 @@ const AI_PERSONA=['raider','builder','expander','trader','balanced','builder','e
 const PERSONA_NAME={builder:'🏗建設型',expander:'🧭開拓型',trader:'💱交易型',raider:'⚔侵略型',balanced:'⚖均衡型'};
 function kitTiming(pr){return pr==='raider'?{round:2,chance:.6}:(pr==='builder'||pr==='trader')?{round:6,chance:.3}:{round:3,chance:.42}}
 // 車隊外觀樣式（純色/間條/漸變），令 20 隊就算色近都分得清
-const AI_STYLE=['stripe','solid','solid','stripe','checker','checker','solid','solid','stripe','solid','checker','solid','solid','stripe','solid','stripe','solid','solid','checker'];
+const AI_STYLE=SKINS.slice(1).map(s=>s.s);
 function lum(hex){let h=hex.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');return(.299*parseInt(h.slice(0,2),16)+.587*parseInt(h.slice(2,4),16)+.114*parseInt(h.slice(4,6),16))/255}
 function hexShade(hex,pct){let h=hex.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');let r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);const t=pct<0?0:255,p=Math.abs(pct);r=Math.round((t-r)*p+r);g=Math.round((t-g)*p+g);b=Math.round((t-b)*p+b);return'#'+[r,g,b].map(x=>x.toString(16).padStart(2,'0')).join('')}
 // 每隊配色（間條/漸變唔再淨係配白，各具辨識度）
-const AI_ALT=['#ffd600',null,null,'#ffffff','#e3f2fd','#ffffff',null,null,'#424242',null,'#141414',null,null,'#ffffff',null,'#ffffff',null,null,'#ffffff'];
-const COLOR_VER=3;   // 配色方案版本：改動呢個就會令現有聯賽自動重新套用新配色
+const AI_ALT=SKINS.slice(1).map(s=>s.a||null);
+const COLOR_VER=4;   // 配色方案版本：改動呢個就會令現有聯賽自動重新套用新配色
 function colDist(a,b){const p=h=>{h=(h||'#000').replace('#','');return[parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]};const[r1,g1,b1]=p(a),[r2,g2,b2]=p(b);return Math.hypot(r1-r2,g1-g2,b1-b2)}
-const SPARE=['#e53935','#1e88e5','#43a047','#fdd835','#8e24aa','#fb8c00','#00acc1','#d81b60','#546e7a','#6d4c41','#c2185b','#5d4037'];
+const SPARE=SKINS.filter(s=>(s.s||'solid')==='solid').map(s=>s.c);
 // 一場 4 隊避免撞色：太近就將該對手換成最唔撞嘅備用色（等於同人類對調，唔會撞）
 function deClash(opt){const{colors,styles,alts}=opt;const used=[colors[0]];
   for(let k=1;k<colors.length;k++){const patterned=styles&&styles[k]&&styles[k]!=='solid';   // 有間條/格仔/漸變嘅隊本身已夠辨識，唔使逼走
@@ -172,7 +183,7 @@ const LAYOUT_NAME={standard:'標準六島',large:'大島',cross:'十字島',irre
 const PTS=[3,1];        // 冠軍 3 分、亞軍 1 分
 // 冠軍季分：若靠圈數上限逼和奪冠（非達標封王）且得分 ≤5，只攞 2 分；否則攞 base（常規 3，大混戰 5）
 function firstPlacePts(capped,winScore,base){return (capped&&winScore<=5)?2:(base||PTS[0])}
-let pickedColor=HUMAN_COLORS[0],humanTier=3,league=null,leagueActive=false,raceDrivers=null,endHandled=false,playoffStage=null,kitArmed=false,forceDesert=false,aiKitDriver=null,aiKitSettleLeft=false,aiKitRoadLeft=false,aiKitLogEntry=null,humanKitEntry=null;
+let pickedColor=SKINS[0].c,pickedStyle=SKINS[0].s,pickedAlt=SKINS[0].a||null,humanTier=3,league=null,leagueActive=false,raceDrivers=null,endHandled=false,playoffStage=null,kitArmed=false,forceDesert=false,aiKitDriver=null,aiKitSettleLeft=false,aiKitRoadLeft=false,aiKitLogEntry=null,humanKitEntry=null;
 // 人類拆卸包電量：rs/rr=擲到7先用嘅村/路；as/ar/ac=隨時用嘅村/路/城
 let kitH={rs:0,rr:0,as:0,ar:0,rc:0,ac:0};  // r=擲7先用 / a=隨時；s村 r路 c城
 let kitHit={};                               // 本場對每個對手已拆：{owner:{s,c}}（同一對手 ≤2 村 或 ≤1 城）
@@ -193,11 +204,13 @@ function canReclaimVertex(vid){return game&&game.vertices[vid]&&game.vertices[vi
 function reclaimableVerts(){return game?game.vertices.filter(v=>canReclaimVertex(v.id)).map(v=>v.id):[]}
 function landEligible(){return !!(league&&league.drivers[0].kit&&league.round>=12)} // 12 站後仍未用拆卸包
 function shuffleArr(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function newLeague(name,color){
+function newLeague(name,color,style,alt){
   const rat=loadRatings();
   const hs=rat.__you??humanTier;
-  const drivers=[{name,color,style:'solid',alt:null,strength:hs,persona:'balanced',affinity:'grain',wonLast:false,kit:true,resPack:hs>=4,turboPack:true,desertNext:false,lightNext:0,loseStreak:0,pts:0,wins:0,races:0,margin:0,fastest:null,headLeft:hs>=5?5:0}];
-  for(let i=0;i<19;i++){const s=rat[AI_NAMES[i]]??AI_STR[i];drivers.push({name:AI_NAMES[i],color:AI_COLORS[i],style:AI_STYLE[i],alt:AI_ALT[i],strength:s,persona:AI_PERSONA[i],affinity:AI_AFFINITY[i],wonLast:false,kit:true,resPack:s>=4,turboPack:true,desertNext:false,lightNext:0,loseStreak:0,pts:0,wins:0,races:0,margin:0,fastest:null,headLeft:s>=5?5:0})}
+  const hi=skinIdx(color,style||'solid',alt||null);                    // 人類揀咗 catalog 邊個識別（-1=自訂）
+  const drivers=[{name,color,style:style||'solid',alt:alt||null,strength:hs,persona:'balanced',affinity:'grain',wonLast:false,kit:true,resPack:hs>=4,turboPack:true,desertNext:false,lightNext:0,loseStreak:0,pts:0,wins:0,races:0,margin:0,fastest:null,headLeft:hs>=5?5:0}];
+  for(let i=0;i<19;i++){let idx=i+1;if(hi>=0&&idx===hi)idx=0;const sk=SKINS[idx];const s=rat[AI_NAMES[i]]??AI_STR[i];   // 雙射：撞到人類識別嗰隊補去 slot 0（人類讓返出嚟），20 隊各佔一個識別
+    drivers.push({name:AI_NAMES[i],color:sk.c,style:sk.s,alt:sk.a||null,strength:s,persona:AI_PERSONA[i],affinity:AI_AFFINITY[i],wonLast:false,kit:true,resPack:s>=4,turboPack:true,desertNext:false,lightNext:0,loseStreak:0,pts:0,wins:0,races:0,margin:0,fastest:null,headLeft:s>=5?5:0})}
   const cities=shuffleArr(shuffleArr(CITY_POOL.map(c=>c)).slice(0,14).concat(SPECIAL_CITIES.map(c=>c)));   // 14 城市 + 4 特殊 = 18 站
   const idxPool=shuffleArr(cities.map((_,i)=>i));
   const melees=idxPool.slice(0,3).sort((a,b)=>a-b);                               // 每季 3 站大混戰（6-7 隊同場）
@@ -303,8 +316,8 @@ function migrateLeague(L){
     if(d.planHead==null)d.planHead=((d.strength??3)>=5&&i!==0)?pickHeadStations((league.cities&&league.cities.length)||18):[]});
   if(L.drivers.some(d=>d.planRes===undefined||d.planLand===undefined))planAiPacks(L.drivers,L.cities.length);  // 舊存檔補電腦技能包安排（含填海傾向）
   L.landLog=L.landLog??[];
-  if(L.colorVer!==COLOR_VER){const ni={};AI_NAMES.forEach((n,i)=>ni[n]=i);   // 配色方案更新：將現有聯賽嘅電腦車隊重新套用新配色／格仔（唔使重開賽季；人類自選色不變）
-    L.drivers.forEach((d,i)=>{if(i===0)return;const ai=ni[d.name];if(ai!=null){d.color=AI_COLORS[ai];d.style=AI_STYLE[ai];d.alt=AI_ALT[ai]}});L.colorVer=COLOR_VER}
+  if(L.colorVer!==COLOR_VER){const me=L.drivers[0],hi=skinIdx(me.color,me.style,me.alt),ni={};AI_NAMES.forEach((n,i)=>ni[n]=i);   // 新識別方案：AI 按 catalog 雙射重新套（避開人類識別），人類自選不變
+    L.drivers.forEach((d,i)=>{if(i===0)return;const nameIdx=ni[d.name];if(nameIdx==null)return;let idx=nameIdx+1;if(hi>=0&&idx===hi)idx=0;const sk=SKINS[idx];d.color=sk.c;d.style=sk.s;d.alt=sk.a||null});L.colorVer=COLOR_VER}
   return L;
 }
 function humanQuad(){return league.schedule[league.round].find(q=>q.includes(0))}
@@ -1665,7 +1678,7 @@ function openLeague(){initAudio();
   setActiveUni(nm);                                                      // 名字＝宇宙
   const saved=loadLeague(nm);
   if(saved&&saved.drivers&&saved.schedule&&saved.cities){league=saved;saveLeague()}   // 呢個名已有賽季 → 續玩
-  else{league=newLeague(nm,pickedColor);saveLeague()}                                  // 新名 → 開新平行宇宙
+  else{league=newLeague(nm,pickedColor,pickedStyle,pickedAlt);saveLeague()}             // 新名 → 開新平行宇宙
   $('#startDialog').close();renderHub();$('#leagueDialog').showModal()
 }
 function playLeagueRace(){
@@ -1711,7 +1724,7 @@ function startExhibition(){
   const nm=$('#playerName').value.trim()||'珊瑚拓荒團';
   const names=[nm,AI_NAMES[0],AI_NAMES[1],AI_NAMES[2]],colors=[pickedColor,AI_COLORS[0],AI_COLORS[1],AI_COLORS[2]],strengths=[humanTier,AI_STR[0],AI_STR[1],AI_STR[2]],affs=['grain',AI_AFFINITY[0],AI_AFFINITY[1],AI_AFFINITY[2]],personas=['balanced',AI_PERSONA[0],AI_PERSONA[1],AI_PERSONA[2]];
   const bonusRes=strengths.map((s,k)=>s>=4?{type:affs[k],amount:s>=5?2:1}:null);
-  const styles=['solid',AI_STYLE[0],AI_STYLE[1],AI_STYLE[2]],alts=[null,AI_ALT[0],AI_ALT[1],AI_ALT[2]];
+  const styles=[pickedStyle,AI_STYLE[0],AI_STYLE[1],AI_STYLE[2]],alts=[pickedAlt,AI_ALT[0],AI_ALT[1],AI_ALT[2]];
   deClash({colors,styles,alts});raceWeather='clear';game=makeGame(undefined,{layout:mapChoice,names,colors,strengths,bonusRes,styles,alts,personas});
   clearLive();$('#playerLabel').textContent=nm;$('#startDialog').close();beginSetup()
 }
@@ -1722,7 +1735,7 @@ function startRally(exhibition=false){
   if(exhibition){                                                   // 試玩版：人類 + 9 隊 AI，無聯賽、唔記錄歷史
     const nm=$('#playerName').value.trim()||'珊瑚拓荒團',ai=[...Array(9).keys()];
     const names=[nm,...ai.map(i=>AI_NAMES[i])],colors=[pickedColor,...ai.map(i=>AI_COLORS[i])],strengths=[humanTier,...ai.map(i=>AI_STR[i])];
-    const styles=['solid',...ai.map(i=>AI_STYLE[i])],alts=[null,...ai.map(i=>AI_ALT[i])],personas=['balanced',...ai.map(i=>AI_PERSONA[i])];
+    const styles=[pickedStyle,...ai.map(i=>AI_STYLE[i])],alts=[pickedAlt,...ai.map(i=>AI_ALT[i])],personas=['balanced',...ai.map(i=>AI_PERSONA[i])];
     affinities=['grain',...ai.map(i=>AI_AFFINITY[i])];
     opt={names,colors,strengths,styles,alts,personas,bonusRes:strengths.map((s,k)=>s>=4?{type:affinities[k],amount:s>=5?2:1}:null)};
     deClash(opt);rallyDrivers=names.map((_,k)=>k);labelName=nm;rallyExhibition=true;
@@ -1758,11 +1771,12 @@ function startRally(exhibition=false){
 /* ---- 拉力冠軍殿堂（獨立 localStorage，唔影響聯賽）---- */
 // 改色揀色盤：列出全部可揀識別（你現用 + 各隊現有款 + 備用純色），揀邊個就同擁有者對調，確保唯一
 function renderColorPicker(){const host=$('#colorPick2');if(!host||!league)return;const me=league.drivers[0];
-  const key=d=>`${d.color}|${d.style||'solid'}|${d.alt||''}`,meKey=key(me),seen=new Set(),items=[];
-  items.push({color:me.color,style:me.style||'solid',alt:me.alt||null,owner:'你（現用）'});seen.add(meKey);
-  league.drivers.forEach((d,idx)=>{if(idx===0)return;const k=key(d);if(seen.has(k))return;seen.add(k);items.push({color:d.color,style:d.style||'solid',alt:d.alt||null,owner:d.name})});
-  for(const c of [...HUMAN_COLORS,...SPARE]){const k=`${c}|solid|`;if(seen.has(k))continue;if(items.some(it=>colDist(it.color,c)<45))continue;seen.add(k);items.push({color:c,style:'solid',alt:null,owner:null})}
-  host.innerHTML=items.map(it=>{const cur=key(it)===meKey;return `<button type="button" class="sw2${cur?' on':''}" data-color="${it.color}" data-style="${it.style}" data-alt="${it.alt||''}"><span class="sw2p" style="background:${cssPaint(it)}"></span><small>${cur?'你':(it.owner||'備用')}</small></button>`}).join('');
+  const meK=skinKey(me.color,me.style,me.alt),ownerOf={};
+  league.drivers.forEach((d,idx)=>{if(idx===0)return;ownerOf[skinKey(d.color,d.style,d.alt)]=d.name});  // 邊個 AI 揸住邊個識別
+  const items=SKINS.map(s=>({color:s.c,style:s.s,alt:s.a||null}));                                      // 成個固定 catalog 一定全部顯示 → 唔會有識別消失
+  if(!items.some(it=>skinKey(it.color,it.style,it.alt)===meK))items.unshift({color:me.color,style:me.style||'solid',alt:me.alt||null});  // 人類若用緊自訂識別，都加埋入去
+  host.innerHTML=items.map(it=>{const k=skinKey(it.color,it.style,it.alt),cur=k===meK,own=ownerOf[k];
+    return `<button type="button" class="sw2${cur?' on':''}" data-color="${it.color}" data-style="${it.style}" data-alt="${it.alt||''}"><span class="sw2p" style="background:${cssPaint(it)}"></span><small>${cur?'你':(own||'備用')}</small></button>`}).join('');
 }
 function loadRally(){try{return JSON.parse(localStorage.getItem(uniRallyKey()))||{champs:[],fastest:null}}catch{return{champs:[],fastest:null}}}
 function recordRally(champ,rounds){const d=loadRally();d.champs=d.champs||[];const season=2015+(loadHistory().length+1);d.champs.unshift({name:champ.name,color:champ.color,rounds,season,t:Date.now()});if(d.champs.length>30)d.champs.length=30;if(rounds!=null&&(!d.fastest||rounds<d.fastest.rounds))d.fastest={name:champ.name,color:champ.color,rounds};try{localStorage.setItem(uniRallyKey(),JSON.stringify(d))}catch{}}
@@ -1772,7 +1786,7 @@ function renderRallyHall(){const d=loadRally(),el=$('#rallyList');if(!el)return;
   el.innerHTML=fast+d.champs.map((c,i)=>`<div class="rec-row"><span class="dot" style="background:${c.color}"></span><b>${c.name}</b><small>${c.rounds!=null?c.rounds+' 輪':'逼和'}</small></div>`).join('')}
 
 /* ============ 事件綁定 ============ */
-const VERSION='5.79';{const v=document.getElementById('ver');if(v)v.textContent='v'+VERSION;const sv=document.getElementById('startVer');if(sv)sv.textContent='v'+VERSION;}
+const VERSION='5.80';{const v=document.getElementById('ver');if(v)v.textContent='v'+VERSION;const sv=document.getElementById('startVer');if(sv)sv.textContent='v'+VERSION;}
 $('#exhibitBtn').onclick=startExhibition;
 $('#rallyExhibitBtn')?.addEventListener('click',()=>startRally(true));
 {const c=$('#commentaryChk');if(c){c.checked=commentaryOn;c.addEventListener('change',()=>{commentaryOn=c.checked;localStorage.setItem('frontier-commentary',commentaryOn?'1':'0');if(!commentaryOn)_cClear();else{_spkUnlocked=false;unlockSpeech()}})}}
@@ -1781,10 +1795,13 @@ function setCommentary(on){commentaryOn=on;localStorage.setItem('frontier-commen
 $('#commentaryBtn')?.addEventListener('click',()=>setCommentary(!commentaryOn));
 {const b=$('#commentaryBtn');if(b){b.textContent=commentaryOn?'🎙':'🔕';b.classList.toggle('off',!commentaryOn)}}
 $('#leagueBtn').onclick=openLeague;
-$('#colorPick')?.addEventListener('click',e=>{const b=e.target.closest('[data-color]');if(!b)return;pickedColor=b.dataset.color;$$('#colorPick [data-color]').forEach(x=>x.classList.toggle('on',x===b))});
+function renderStartColors(){const host=$('#colorPick');if(!host)return;
+  host.innerHTML=SKINS.map((s,i)=>{const on=s.c===pickedColor&&(s.s||'solid')===(pickedStyle||'solid')&&(s.a||null)===(pickedAlt||null);
+    return `<button type="button" class="sw${on?' on':''}" data-color="${s.c}" data-style="${s.s}" data-alt="${s.a||''}" title="${SKIN_NAME[i]}" style="background:${cssPaint({color:s.c,style:s.s,alt:s.a||null})}"></button>`}).join('');}
+$('#colorPick')?.addEventListener('click',e=>{const b=e.target.closest('[data-color]');if(!b)return;pickedColor=b.dataset.color;pickedStyle=b.dataset.style||'solid';pickedAlt=b.dataset.alt||null;$$('#colorPick [data-color]').forEach(x=>x.classList.toggle('on',x===b))});
 $('#raceBtn')?.addEventListener('click',()=>{
   if(league.playoff){
-    if(league.playoff.champion!=null){league=newLeague(league.drivers[0].name,league.drivers[0].color);saveLeague();renderHub()}
+    if(league.playoff.champion!=null){const me=league.drivers[0];league=newLeague(me.name,me.color,me.style,me.alt);saveLeague();renderHub()}
     else{const pend=playoffStagePending();if(pend)playPlayoffRace(pend);else renderHub()}
     return;
   }
@@ -1894,5 +1911,5 @@ $('#newGameBtn').onclick=$('#playAgain').onclick=()=>location.reload();
 $('#exitHome').onclick=()=>location.reload();   // 每站完成後退出返主頁
 migrateToUniverses();                                   // 舊存檔搬入「以當時車隊名命名」嘅宇宙
 if(activeUni){const el=$('#playerName');if(el)el.value=activeUni}   // 開場預填返上次玩嘅宇宙名
-renderUniList();
+renderStartColors();renderUniList();
 if(!restoreLive())$('#startDialog').showModal();
